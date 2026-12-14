@@ -1,0 +1,51 @@
+%YAML:1.0
+#--------------------------------------------------------------------------------------------
+# Simulated OAK-D Lite stereo pair (ardupilot_gazebo/models/oakd_lite_stereo)
+#   2x mono 640x480 @ 30 Hz, horizontal FOV 1.274 rad (73 deg), baseline 75 mm.
+#   The two Gazebo cameras are parallel and have no lens distortion, so the
+#   images are already rectified: run the stereo node with BOOL_RECTIFY = false.
+#   fx = 320 / tan(1.274 / 2) = 432.496. Check against /oakd/left/camera_info.
+#--------------------------------------------------------------------------------------------
+File.version: "1.0"
+
+Camera.type: "Rectified"
+
+Camera1.fx: 432.496
+Camera1.fy: 432.496
+Camera1.cx: 320.0
+Camera1.cy: 240.0
+
+Camera.width: 640
+Camera.height: 480
+Camera.fps: 30
+
+# images are mono8, so the colour order does not matter
+Camera.RGB: 1
+
+# stereo baseline in metres
+Stereo.b: 0.075
+# points closer than ThDepth * baseline (40 * 0.075 = 3 m) count as "close"
+Stereo.ThDepth: 40.0
+
+#--------------------------------------------------------------------------------------------
+# ORB features
+#--------------------------------------------------------------------------------------------
+ORBextractor.nFeatures: 1200
+ORBextractor.scaleFactor: 1.2
+ORBextractor.nLevels: 8
+ORBextractor.iniThFAST: 20
+ORBextractor.minThFAST: 7
+
+#--------------------------------------------------------------------------------------------
+# Viewer
+#--------------------------------------------------------------------------------------------
+Viewer.KeyFrameSize: 0.05
+Viewer.KeyFrameLineWidth: 1.0
+Viewer.GraphLineWidth: 0.9
+Viewer.PointSize: 2.0
+Viewer.CameraSize: 0.08
+Viewer.CameraLineWidth: 3.0
+Viewer.ViewpointX: 0.0
+Viewer.ViewpointY: -0.7
+Viewer.ViewpointZ: -1.8
+Viewer.ViewpointF: 500.0
