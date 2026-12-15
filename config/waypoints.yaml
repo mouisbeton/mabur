@@ -1,0 +1,72 @@
+# Warehouse inspection route at two heights (~1.8 m and ~4.3 m)
+# Coordinates are relative to the drone's takeoff pad (frame: map, origin at 0, 0, 0)
+# Yaw (degrees): 0 = +X (forward), 90 = +Y (left), -90 = -Y (right), 180 = -X (backward)
+
+waypoints:
+  # --- HEIGHT 1: ~1.8 meters (Lower Rack Level) ---
+  - name: "Enter aisle (low)"
+    x: 3.0
+    y: 0.0
+    z: 1.8
+    yaw: 0.0
+
+  - name: "Scan barrel rack (low - point 1)"
+    x: 4.5
+    y: 0.0
+    z: 1.8
+    yaw: 90.0
+
+  - name: "Scan barrel rack (low - point 2)"
+    x: 7.5
+    y: 0.0
+    z: 1.8
+    yaw: 90.0
+
+  - name: "Scan box rack (low - point 2)"
+    x: 7.5
+    y: 0.0
+    z: 1.8
+    yaw: -90.0
+
+  - name: "Scan box rack (low - point 1)"
+    x: 4.5
+    y: 0.0
+    z: 1.8
+    yaw: -90.0
+
+  # --- HEIGHT 2: ~4.3 meters (Upper Rack Level) ---
+  - name: "Ascend to upper aisle height"
+    x: 4.5
+    y: 0.0
+    z: 4.3
+    yaw: -90.0
+
+  - name: "Scan box rack (high - point 1)"
+    x: 4.5
+    y: 0.0
+    z: 4.3
+    yaw: -90.0
+
+  - name: "Scan box rack (high - point 2)"
+    x: 7.5
+    y: 0.0
+    z: 4.3
+    yaw: -90.0
+
+  - name: "Scan barrel rack (high - point 2)"
+    x: 7.5
+    y: 0.0
+    z: 4.3
+    yaw: 90.0
+
+  - name: "Scan barrel rack (high - point 1)"
+    x: 4.5
+    y: 0.0
+    z: 4.3
+    yaw: 90.0
+
+  - name: "Exit aisle (high)"
+    x: 3.0
+    y: 0.0
+    z: 4.3
+    yaw: 180.0

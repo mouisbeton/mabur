@@ -28,6 +28,7 @@ setup(
     entry_points={
         'console_scripts': [
             'slam_to_mavros = mabur.slam_to_mavros:main',
+            'mission = mabur.mission:main',
         ],
     },
 )
