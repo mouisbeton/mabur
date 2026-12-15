@@ -18,12 +18,15 @@ Publishes:   /mabur/slam_pose            geometry_msgs/PoseStamped  (frame map)
              TF  map -> orb_map, base_link -> oakd_*_optical_frame  (static)
 """
 
+import time
+
 import numpy as np
 import rclpy
 from geometry_msgs.msg import PoseStamped, TransformStamped
 from nav_msgs.msg import Path
 from rclpy.node import Node
 from scipy.spatial.transform import Rotation
+from std_msgs.msg import String
 from tf2_ros import StaticTransformBroadcaster, TransformBroadcaster
 
 # Optical camera axes (x right, y down, z forward) written in body axes
@@ -101,9 +104,35 @@ class SlamToMavros(Node):
                          make_transform(R_BODY_OPTICAL, oakd_position)),
         ])
 
+        # Connection status: log only when it changes.
+        self.pose_timeout = self.declare_parameter('pose_timeout', 2.0).value   # s, wall time
+        self.last_pose_time = None
+        self.receiving = False
+        self.tracking_state = None
+
         self.create_subscription(PoseStamped, 'orb_slam3/camera_pose', self.on_camera_pose, 10)
+        self.create_subscription(String, 'orb_slam3/tracking_state', self.on_tracking_state, 10)
+        self.create_timer(1.0, self.check_connection)
         self.get_logger().info(
             f'Waiting for /orb_slam3/camera_pose (send_to_mavros={self.send_to_mavros})')
+
+    def on_tracking_state(self, msg):
+        if msg.data == self.tracking_state:
+            return
+        if self.tracking_state is None:
+            self.get_logger().info(f'Connected to ORB-SLAM3, tracking state: {msg.data}')
+        elif msg.data == 'OK':
+            self.get_logger().info(f'ORB-SLAM3 tracking: {self.tracking_state} -> OK')
+        else:
+            self.get_logger().warn(f'ORB-SLAM3 tracking: {self.tracking_state} -> {msg.data}')
+        self.tracking_state = msg.data
+
+    def check_connection(self):
+        if self.receiving and time.monotonic() - self.last_pose_time > self.pose_timeout:
+            self.receiving = False
+            self.get_logger().warn(
+                f'No pose from ORB-SLAM3 for {self.pose_timeout:.0f} s '
+                f'(tracking state: {self.tracking_state or "no messages"})')
 
     def make_tf(self, parent, child, T, stamp=None):
         tf = TransformStamped()
@@ -119,6 +148,14 @@ class SlamToMavros(Node):
 
     def on_camera_pose(self, msg):
         T_map_base = camera_pose_to_body_pose(pose_to_matrix(msg.pose), self.T_base_left)
+        self.last_pose_time = time.monotonic()
+        if not self.receiving:
+            self.receiving = True
+            x, y, z = T_map_base[:3, 3]
+            target = ' and /mavros/vision_pose/pose' if self.send_to_mavros else ''
+            self.get_logger().info(
+                f'Receiving poses, drone at ({x:.2f}, {y:.2f}, {z:.2f}) m in {self.map_frame}; '
+                f'publishing /mabur/slam_pose{target}')
 
         body = PoseStamped()
         body.header.stamp = msg.header.stamp          # keep the camera image's time
