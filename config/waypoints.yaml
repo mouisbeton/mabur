@@ -1,4 +1,4 @@
-# Warehouse inspection route at two heights (~1.8 m and ~4.3 m)
+# Warehouse inspection route at ~1.8 m and ~4.3 m, plus ~2.6 m for the crate rack's middle shelf
 # Coordinates are relative to the drone's takeoff pad (frame: map, origin at 0, 0, 0)
 # Yaw (degrees): 0 = +X (forward), 90 = +Y (left), 180 = -X (backward)
 # The aisle runs along Y, between the barrel rack (x=8.6, tags face +X) and the
@@ -81,10 +81,29 @@ waypoints:
     z: 4.3
     yaw: 0.0
 
-  # --- Crates, bottom shelf (tags at z=1.74 to 2.80 in the world) ---
-  - name: "Crates low 3"
+  # --- Crates, middle shelf (tags at z=2.80 in the world) ---
+  - name: "Crates mid 3"
     x: 9.8
     y: 4.5
+    z: 2.6
+    yaw: 0.0
+
+  - name: "Crates mid 2"
+    x: 9.8
+    y: 2.5
+    z: 2.6
+    yaw: 0.0
+
+  - name: "Crates mid 1"
+    x: 9.8
+    y: 0.5
+    z: 2.6
+    yaw: 0.0
+
+  # --- Crates, bottom shelf (tags at z=1.74 in the world) ---
+  - name: "Crates low 1"
+    x: 9.8
+    y: 0.5
     z: 2.1
     yaw: 0.0
 
@@ -94,13 +113,13 @@ waypoints:
     z: 2.1
     yaw: 0.0
 
-  - name: "Crates low 1"
+  - name: "Crates low 3"
     x: 9.8
-    y: 0.5
+    y: 4.5
     z: 2.1
     yaw: 0.0
 
-  # Leave the aisle sideways first. The RETURN phase in mission.py then flies a
+  # Fly back down the aisle centre to its end. The RETURN phase in mission.py then flies a
   # straight line to the pad, and from here that line stays clear of the racks.
   - name: "Aisle exit"
     x: 9.8
