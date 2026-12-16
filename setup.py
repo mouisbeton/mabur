@@ -29,6 +29,7 @@ setup(
         'console_scripts': [
             'slam_to_mavros = mabur.slam_to_mavros:main',
             'mission = mabur.mission:main',
+            'grid_map = mabur.grid_map:main',
         ],
     },
 )
