@@ -11,10 +11,13 @@ Subscribes:  /orb_slam3/map_points   sensor_msgs/PointCloud2 (frame orb_map)
 Publishes:   /mabur/grid             nav_msgs/OccupancyGrid (frame map, latched for RViz)
 """
 
+import signal
+
 import numpy as np
 import rclpy
 from nav_msgs.msg import OccupancyGrid
 from rclpy.duration import Duration
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from rclpy.time import Time
@@ -120,9 +123,11 @@ def main(args=None):
     node = GridMap()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
+        # Under ros2 launch Ctrl+C arrives twice: don't interrupt the cleanup
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
         node.destroy_node()
         rclpy.try_shutdown()
 

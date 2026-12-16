@@ -26,6 +26,7 @@ relocalised or started a new map), and from then on nothing is sent. If the dron
 armed and no good pose has been sent for lost_timeout seconds, it switches to LAND.
 """
 
+import signal
 import time
 
 import numpy as np
@@ -35,6 +36,7 @@ from geometry_msgs.msg import PoseStamped, TransformStamped
 from mavros_msgs.msg import State
 from mavros_msgs.srv import SetMode
 from nav_msgs.msg import Path
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from scipy.spatial.transform import Rotation
@@ -283,9 +285,11 @@ def main(args=None):
     node = SlamToMavros()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
+        # Under ros2 launch Ctrl+C arrives twice: don't interrupt the cleanup
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
         node.destroy_node()
         rclpy.try_shutdown()
 
