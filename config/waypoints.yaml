@@ -1,4 +1,4 @@
-# Warehouse inspection route at two heights (~1.8 m and ~4.3 m)
+# Warehouse inspection route at ~1.8 m, ~2.1 m and ~4.3 m, plus 4.7 m for one corner tag
 # Coordinates are relative to the drone's takeoff pad (frame: map, origin at 0, 0, 0)
 # Yaw (degrees): 0 = +X (forward), 90 = +Y (left), 180 = -X (backward)
 # The aisle runs along Y, between the barrel rack (x=8.6, tags face +X) and the
@@ -69,6 +69,14 @@ waypoints:
     z: 4.3
     yaw: 0.0
 
+  # Tag 36 sits in the rack's top corner (world z 4.93). From 4.3 m it is at the top
+  # edge of the RGB image (VFOV 42 deg), so climb level with it.
+  - name: "Crates top corner"
+    x: 9.8
+    y: 0.5
+    z: 4.7
+    yaw: 0.0
+
   - name: "Crates high 2"
     x: 9.8
     y: 2.5
@@ -81,26 +89,28 @@ waypoints:
     z: 4.3
     yaw: 0.0
 
-  # --- Crates, bottom shelf (tags at z=1.74 to 2.80 in the world) ---
-  - name: "Crates low 3"
-    x: 9.8
+  # --- Crates, bottom and middle shelves (tags at z=1.74 and 2.80 in the world) ---
+  # One row for both: about 1.9 m from the tags (x 9.4) the RGB camera (VFOV 42 deg)
+  # sees +-0.72 m, enough for both shelves from z 2.1. Tags still span about 47 px.
+  - name: "Crates low+mid 3"
+    x: 9.4
     y: 4.5
     z: 2.1
     yaw: 0.0
 
-  - name: "Crates low 2"
-    x: 9.8
+  - name: "Crates low+mid 2"
+    x: 9.4
     y: 2.5
     z: 2.1
     yaw: 0.0
 
-  - name: "Crates low 1"
-    x: 9.8
+  - name: "Crates low+mid 1"
+    x: 9.4
     y: 0.5
     z: 2.1
     yaw: 0.0
 
-  # Leave the aisle sideways first. The RETURN phase in mission.py then flies a
+  # Leave the aisle at its near end. The RETURN phase in mission.py then flies a
   # straight line to the pad, and from here that line stays clear of the racks.
   - name: "Aisle exit"
     x: 9.8
