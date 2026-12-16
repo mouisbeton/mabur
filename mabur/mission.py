@@ -169,8 +169,9 @@ class MissionNode(Node):
             if self.distance_to(tx, ty, tz) <= self.pos_tolerance:
                 if self.wp_arrival_time is None:
                     self.wp_arrival_time = time.monotonic()
+                    name = wp.get('name', '')
                     self.get_logger().info(
-                        f"Reached WP {self.current_wp_idx + 1}/{len(self.waypoints)}: {wp.get('name', '')}"
+                        f'Reached WP {self.current_wp_idx + 1}/{len(self.waypoints)}: {name}'
                     )
                 elif (time.monotonic() - self.wp_arrival_time) >= self.hover_hold_sec:
                     self.wp_arrival_time = None

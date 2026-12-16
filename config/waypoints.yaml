@@ -1,72 +1,109 @@
 # Warehouse inspection route at two heights (~1.8 m and ~4.3 m)
 # Coordinates are relative to the drone's takeoff pad (frame: map, origin at 0, 0, 0)
-# Yaw (degrees): 0 = +X (forward), 90 = +Y (left), -90 = -Y (right), 180 = -X (backward)
+# Yaw (degrees): 0 = +X (forward), 90 = +Y (left), 180 = -X (backward)
+# The aisle runs along Y, between the barrel rack (x=8.6, tags face +X) and the
+# crate rack (x=11.4, tags face -X). Tags span y=0.3 to y=4.9.
+# Gazebo world to this frame: x + 6, y + 0, z - 0.2
 
 waypoints:
-  # --- HEIGHT 1: ~1.8 meters (Lower Rack Level) ---
-  - name: "Enter aisle (low)"
-    x: 3.0
-    y: 0.0
+  - name: "Aisle entry"
+    x: 10.0
+    y: -1.0
     z: 1.8
     yaw: 0.0
 
-  - name: "Scan barrel rack (low - point 1)"
-    x: 4.5
-    y: 0.0
+  - name: "Turn to barrels"
+    x: 10.0
+    y: -1.0
     z: 1.8
-    yaw: 90.0
+    yaw: 180.0
 
-  - name: "Scan barrel rack (low - point 2)"
-    x: 7.5
-    y: 0.0
+  # --- Barrels, low shelf (tags at z=1.55 in the world) ---
+  - name: "Barrels low 1"
+    x: 10.2
+    y: 0.5
     z: 1.8
-    yaw: 90.0
+    yaw: 180.0
 
-  - name: "Scan box rack (low - point 2)"
-    x: 7.5
-    y: 0.0
+  - name: "Barrels low 2"
+    x: 10.2
+    y: 2.5
     z: 1.8
-    yaw: -90.0
+    yaw: 180.0
 
-  - name: "Scan box rack (low - point 1)"
-    x: 4.5
-    y: 0.0
+  - name: "Barrels low 3"
+    x: 10.2
+    y: 4.5
     z: 1.8
-    yaw: -90.0
+    yaw: 180.0
 
-  # --- HEIGHT 2: ~4.3 meters (Upper Rack Level) ---
-  - name: "Ascend to upper aisle height"
-    x: 4.5
-    y: 0.0
-    z: 4.3
-    yaw: -90.0
-
-  - name: "Scan box rack (high - point 1)"
-    x: 4.5
-    y: 0.0
-    z: 4.3
-    yaw: -90.0
-
-  - name: "Scan box rack (high - point 2)"
-    x: 7.5
-    y: 0.0
-    z: 4.3
-    yaw: -90.0
-
-  - name: "Scan barrel rack (high - point 2)"
-    x: 7.5
-    y: 0.0
-    z: 4.3
-    yaw: 90.0
-
-  - name: "Scan barrel rack (high - point 1)"
-    x: 4.5
-    y: 0.0
-    z: 4.3
-    yaw: 90.0
-
-  - name: "Exit aisle (high)"
-    x: 3.0
-    y: 0.0
+  # --- Barrels, high shelf (tags at z=3.96 in the world) ---
+  - name: "Barrels high 3"
+    x: 10.2
+    y: 4.5
     z: 4.3
     yaw: 180.0
+
+  - name: "Barrels high 2"
+    x: 10.2
+    y: 2.5
+    z: 4.3
+    yaw: 180.0
+
+  - name: "Barrels high 1"
+    x: 10.2
+    y: 0.5
+    z: 4.3
+    yaw: 180.0
+
+  - name: "Turn to crates"
+    x: 10.2
+    y: 0.5
+    z: 4.3
+    yaw: 0.0
+
+  # --- Crates, top shelf (tags at z=3.9 to 4.9 in the world) ---
+  - name: "Crates high 1"
+    x: 9.8
+    y: 0.5
+    z: 4.3
+    yaw: 0.0
+
+  - name: "Crates high 2"
+    x: 9.8
+    y: 2.5
+    z: 4.3
+    yaw: 0.0
+
+  - name: "Crates high 3"
+    x: 9.8
+    y: 4.5
+    z: 4.3
+    yaw: 0.0
+
+  # --- Crates, bottom shelf (tags at z=1.74 to 2.80 in the world) ---
+  - name: "Crates low 3"
+    x: 9.8
+    y: 4.5
+    z: 2.1
+    yaw: 0.0
+
+  - name: "Crates low 2"
+    x: 9.8
+    y: 2.5
+    z: 2.1
+    yaw: 0.0
+
+  - name: "Crates low 1"
+    x: 9.8
+    y: 0.5
+    z: 2.1
+    yaw: 0.0
+
+  # Leave the aisle sideways first. The RETURN phase in mission.py then flies a
+  # straight line to the pad, and from here that line stays clear of the racks.
+  - name: "Aisle exit"
+    x: 9.8
+    y: -1.0
+    z: 2.1
+    yaw: 0.0
