@@ -1,0 +1,124 @@
+# Crates-first route (V2): crates first, then barrels (one 180-degree turn).
+# Use it with: ros2 run mabur mission --ros-args -p waypoints_file:=waypoints_V2.yaml
+# Needs the mission node's per-leg speed and yaw wait (mission.py, same commit).
+# Coordinates are relative to the drone's takeoff pad (frame: map, origin at 0, 0, 0)
+# Yaw (degrees): 0 = +X (forward), 90 = +Y (left), 180 = -X (backward)
+# The aisle runs along Y, between the barrel rack (barrel tags at x=8.58, facing +X)
+# and the crate rack (crate tags at x=11.38, facing -X). Tags span y=0.3 to y=4.9.
+# Gazebo world to this frame: x + 6, y + 0, z - 0.2
+#
+# Each row of tags is scanned in one continuous pass (start and end waypoint), flying
+# along Y while the detector counts. 'speed' (m/s) on a waypoint = speed of the leg TO it
+# (the scan passes: barrels 0.6, crates 0.8); legs without it fly at the mission node's
+# transit_speed (2 m/s). The drone flies a zigzag:
+# crate rows low -> mid -> top, turn once, barrel rows top -> low, then leaves the aisle.
+#
+# Camera (RGB, 69 x 42 degrees, 0.10 m in front of and 0.025 m below the drone's centre):
+# - Height: drone z = tag z + 0.025, so the row is in the middle of the picture.
+# - Barrels: drone at x 10.2 -> camera 1.52 m from the tags -> picture 2.09 m wide:
+#   4 barrels (0.51 m apart) in one frame.
+# - Crates: drone at x 9.7 -> camera 1.58 m from the tags -> picture 2.17 m wide:
+#   2 large crates (about 1.1 m apart) in one frame, picture 1.22 m tall (one row).
+#   The top of the crate rack's south end has tags at two heights (3.93 and 4.73),
+#   so that part is flown 0.1 m further back (x 9.6): picture 1.30 m tall, both fit.
+# Clearances checked against the warehouse mesh: >= 0.9 m to the racks everywhere
+# inside the aisle (x 9.6 - 10.2; barrel rack edge at x 8.68, crate rack at 11.3).
+
+waypoints:
+  - name: "Aisle entry"
+    x: 10.0
+    y: -1.0
+    z: 1.57
+    yaw: 0.0
+
+  # --- Crates, bottom row: large crates 20-23 (tags at z 1.54) ---
+  - name: "Crates low start"
+    x: 9.7
+    y: 0.6
+    z: 1.57
+    yaw: 0.0
+
+  - name: "Crates low end"
+    x: 9.7
+    y: 4.5
+    z: 1.57
+    yaw: 0.0
+    speed: 0.8
+
+  # --- Crates, middle row: large crates 24-26 (tags at z 2.60) ---
+  - name: "Crates mid start"
+    x: 9.7
+    y: 4.5
+    z: 2.63
+    yaw: 0.0
+
+  - name: "Crates mid end"
+    x: 9.7
+    y: 1.0
+    z: 2.63
+    yaw: 0.0
+    speed: 0.8
+
+  # --- Crates, top, south end: large 27-28 (z 3.93), small 36-37 (z 4.73) ---
+  - name: "Crates top south start"
+    x: 9.6
+    y: 0.4
+    z: 4.33
+    yaw: 0.0
+
+  - name: "Crates top south end"
+    x: 9.6
+    y: 2.0
+    z: 4.33
+    yaw: 0.0
+    speed: 0.8
+
+  # --- Crates, top, north end: small crates 29-35 (z 3.69 and 4.25) ---
+  - name: "Crates top north start"
+    x: 9.7
+    y: 2.9
+    z: 4.0
+    yaw: 0.0
+
+  - name: "Crates top north end"
+    x: 9.7
+    y: 4.9
+    z: 4.0
+    yaw: 0.0
+    speed: 0.8
+
+  # --- Turn once, then barrels, top row: red barrels 10-19 (tags at z 3.75) ---
+  - name: "Turn to barrels"
+    x: 10.2
+    y: 4.87
+    z: 3.78
+    yaw: 180.0
+
+  - name: "Barrels top end"
+    x: 10.2
+    y: 0.27
+    z: 3.78
+    yaw: 180.0
+    speed: 0.6
+
+  # --- Barrels, bottom row: red barrels 0-9 (tags at z 1.35) ---
+  - name: "Barrels low start"
+    x: 10.2
+    y: 0.27
+    z: 1.38
+    yaw: 180.0
+
+  - name: "Barrels low end"
+    x: 10.2
+    y: 4.87
+    z: 1.38
+    yaw: 180.0
+    speed: 0.6
+
+  # Leave the aisle along its middle to the south side. The RETURN phase in mission.py
+  # then flies a straight line to the pad, and from here that line stays clear of the racks.
+  - name: "Aisle exit"
+    x: 10.0
+    y: -1.0
+    z: 1.8
+    yaw: 180.0
