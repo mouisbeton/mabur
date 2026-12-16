@@ -11,20 +11,32 @@ take-off spot and heading. It also publishes the TF frames RViz needs.
     T_map_base = M * T_orb_cam * M^-1,   M = pose of the left camera in base_link
 
 Subscribes:  /orb_slam3/camera_pose      geometry_msgs/PoseStamped
+             /orb_slam3/tracking_state   std_msgs/String
 Publishes:   /mabur/slam_pose            geometry_msgs/PoseStamped  (frame map)
              /mabur/slam_path            nav_msgs/Path              (frame map)
-             /mavros/vision_pose/pose    geometry_msgs/PoseStamped  (only if send_to_mavros)
              TF  map -> base_link        (every pose)
              TF  map -> orb_map, base_link -> oakd_*_optical_frame  (static)
+
+With send_to_mavros:=true (GPS-free flight, sim/config/iris_oakd_nogps.parm) it also
+feeds ArduPilot through MAVROS:
+  /mavros/vision_pose/pose                the body pose, as the EKF's position and heading
+  /mavros/global_position/set_gp_origin   the EKF origin (a made-up lat/lon), until set
+and guards it: a pose that jumps further than the drone can fly is never sent (ORB-SLAM3
+relocalised or started a new map), and from then on nothing is sent. If the drone is
+armed and no good pose has been sent for lost_timeout seconds, it switches to LAND.
 """
 
 import time
 
 import numpy as np
 import rclpy
+from geographic_msgs.msg import GeoPointStamped
 from geometry_msgs.msg import PoseStamped, TransformStamped
+from mavros_msgs.msg import State
+from mavros_msgs.srv import SetMode
 from nav_msgs.msg import Path
 from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile
 from scipy.spatial.transform import Rotation
 from std_msgs.msg import String
 from tf2_ros import StaticTransformBroadcaster, TransformBroadcaster
@@ -74,7 +86,7 @@ class SlamToMavros(Node):
         self.orb_frame = self.declare_parameter('orb_frame', 'orb_map').value
         # Add a point to the path only after moving this far (m), to keep it small.
         self.path_step = self.declare_parameter('path_min_step', 0.05).value
-        # Forward the body pose to ArduPilot. Off until GPS-free flight (step 3 of the plan).
+        # Feed the body pose to ArduPilot in place of GPS (see the module docstring).
         self.send_to_mavros = self.declare_parameter('send_to_mavros', False).value
 
         # Left camera (ORB-SLAM's reference camera) is half a baseline to the left.
@@ -84,8 +96,6 @@ class SlamToMavros(Node):
 
         self.pose_pub = self.create_publisher(PoseStamped, 'mabur/slam_pose', 10)
         self.path_pub = self.create_publisher(Path, 'mabur/slam_path', 10)
-        self.mavros_pub = (self.create_publisher(PoseStamped, 'mavros/vision_pose/pose', 10)
-                           if self.send_to_mavros else None)
         self.tf_broadcaster = TransformBroadcaster(self)
         self.static_broadcaster = StaticTransformBroadcaster(self)
 
@@ -113,8 +123,99 @@ class SlamToMavros(Node):
         self.create_subscription(PoseStamped, 'orb_slam3/camera_pose', self.on_camera_pose, 10)
         self.create_subscription(String, 'orb_slam3/tracking_state', self.on_tracking_state, 10)
         self.create_timer(1.0, self.check_connection)
+        if self.send_to_mavros:
+            self.setup_mavros()
         self.get_logger().info(
             f'Waiting for /orb_slam3/camera_pose (send_to_mavros={self.send_to_mavros})')
+
+    # ---- Feeding ArduPilot (send_to_mavros) ----------------------------------------------
+
+    def setup_mavros(self):
+        # EKF origin: without GPS the EKF needs a lat/lon/alt to call (0, 0, 0). Any point
+        # works; the default is SITL's default home, so the MAVProxy map looks the same.
+        self.origin = [self.declare_parameter('origin_lat', -35.363261).value,
+                       self.declare_parameter('origin_lon', 149.165230).value,
+                       self.declare_parameter('origin_alt', 584.0).value]
+        # Fastest the drone can really move (m/s). A pose further from the last one than
+        # this allows (plus 0.1 m of noise) is a SLAM jump, not motion.
+        self.max_speed = self.declare_parameter('max_speed', 3.0).value
+        # Armed and no good pose sent for this long (s, wall time): switch to LAND.
+        self.lost_timeout = self.declare_parameter('lost_timeout', 1.0).value
+
+        self.mavros_pub = self.create_publisher(PoseStamped, 'mavros/vision_pose/pose', 10)
+        self.origin_pub = self.create_publisher(
+            GeoPointStamped, 'mavros/global_position/set_gp_origin', 10)
+        self.set_mode_client = self.create_client(SetMode, 'mavros/set_mode')
+        self.create_subscription(State, 'mavros/state', self.on_mavros_state, 10)
+        # MAVROS latches the origin, so a restarted node still learns it is set.
+        latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.create_subscription(GeoPointStamped, 'mavros/global_position/gp_origin',
+                                 self.on_origin, latched)
+
+        self.mavros_state = State()
+        self.origin_set = False
+        self.last_sent = None            # (wall time, position) of the last pose sent
+        self.slam_untrusted = False      # set after a jump: never send again
+        self.land_requested = False
+        self.create_timer(1.0, self.send_origin)
+        self.create_timer(0.1, self.check_safety)
+
+    def on_mavros_state(self, msg):
+        self.mavros_state = msg
+
+    def on_origin(self, msg):
+        if not self.origin_set:
+            self.origin_set = True
+            p = msg.position
+            self.get_logger().info(
+                f'EKF origin set: {p.latitude:.6f}, {p.longitude:.6f}, {p.altitude:.1f} m')
+
+    def send_origin(self):
+        if self.origin_set or not self.mavros_state.connected:
+            return
+        msg = GeoPointStamped()
+        msg.header.stamp = self.get_clock().now().to_msg()
+        msg.position.latitude, msg.position.longitude, msg.position.altitude = self.origin
+        self.origin_pub.publish(msg)
+        self.get_logger().info('Sending EKF origin...', throttle_duration_sec=10.0)
+
+    def send_vision_pose(self, body, position):
+        """Send one body pose to ArduPilot, unless SLAM has jumped."""
+        if self.slam_untrusted:
+            return
+        now = time.monotonic()
+        if self.last_sent is not None:
+            dt = now - self.last_sent[0]
+            jump = float(np.linalg.norm(position - self.last_sent[1]))
+            if jump > 0.1 + self.max_speed * dt:
+                self.slam_untrusted = True
+                self.get_logger().error(
+                    f'SLAM pose jumped {jump:.2f} m in {dt:.2f} s: ORB-SLAM3 relocalised or '
+                    'started a new map. Stopped sending poses to ArduPilot. Restart '
+                    'ORB-SLAM3 and this node on the ground to fly again.')
+                return
+        self.mavros_pub.publish(body)
+        self.last_sent = (now, position)
+
+    def check_safety(self):
+        """Armed but no good pose sent for lost_timeout: land before the EKF drifts."""
+        state = self.mavros_state
+        if not state.armed:
+            self.land_requested = False
+            return
+        if self.land_requested or state.mode == 'LAND':
+            return
+        age = (time.monotonic() - self.last_sent[0]) if self.last_sent else float('inf')
+        if age <= self.lost_timeout and not self.slam_untrusted:
+            return
+        reason = 'SLAM untrusted' if self.slam_untrusted else f'no SLAM pose for {age:.1f} s'
+        if self.set_mode_client.service_is_ready():
+            self.set_mode_client.call_async(SetMode.Request(custom_mode='LAND'))
+            self.land_requested = True
+            self.get_logger().error(f'{reason} (tracking: {self.tracking_state}): LANDING')
+        else:
+            self.get_logger().error(f'{reason}, but /mavros/set_mode is not available',
+                                    throttle_duration_sec=2.0)
 
     def on_tracking_state(self, msg):
         if msg.data == self.tracking_state:
@@ -162,8 +263,8 @@ class SlamToMavros(Node):
         body.header.frame_id = self.map_frame
         fill_pose(body.pose, T_map_base)
         self.pose_pub.publish(body)
-        if self.mavros_pub is not None:
-            self.mavros_pub.publish(body)
+        if self.send_to_mavros:
+            self.send_vision_pose(body, T_map_base[:3, 3].copy())
 
         self.tf_broadcaster.sendTransform(
             self.make_tf(self.map_frame, self.base_frame, T_map_base, msg.header.stamp))

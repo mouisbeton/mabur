@@ -14,6 +14,7 @@
   <depend>sensor_msgs</depend>
   <depend>sensor_msgs_py</depend>
   <depend>mavros_msgs</depend>
+  <depend>geographic_msgs</depend>
   <depend>tf2_ros</depend>
 
   <exec_depend>python3-numpy</exec_depend>
